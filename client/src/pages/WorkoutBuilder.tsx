@@ -46,13 +46,15 @@ export default function WorkoutBuilder() {
   });
 
   const onSubmit = (data: WorkoutFormValues) => {
+    console.log("Form submitted with data:", data);
     createWorkout.mutate(data, {
       onSuccess: () => {
         toast({ title: "Workout saved!", description: "Your new routine is ready." });
         setLocation("/");
       },
-      onError: (err) => {
-        toast({ title: "Error", description: err.message, variant: "destructive" });
+      onError: (err: any) => {
+        console.error("Error saving workout:", err);
+        toast({ title: "Error", description: err.message || "Failed to save workout", variant: "destructive" });
       }
     });
   };
@@ -95,14 +97,15 @@ export default function WorkoutBuilder() {
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Workout Name</Label>
-              <Input {...form.register("name")} placeholder="e.g. Full Body Blast" className="text-lg font-medium bg-card border-white/5 h-12" />
-              {form.formState.errors.name && <p className="text-destructive text-sm">{form.formState.errors.name.message}</p>}
+              <Label>Workout Name <span className="text-destructive">*</span></Label>
+              <Input {...form.register("name")} placeholder="e.g. Full Body Blast" className="text-lg font-medium bg-card border-white/5 h-12" data-testid="input-workout-name" />
+              {form.formState.errors.name && <p className="text-destructive text-sm" data-testid="error-name">{form.formState.errors.name.message}</p>}
             </div>
             
             <div className="space-y-2">
               <Label>Description</Label>
-              <Input {...form.register("description")} placeholder="Goal of this workout..." className="bg-card border-white/5" />
+              <Input {...form.register("description")} placeholder="Goal of this workout..." className="bg-card border-white/5" data-testid="input-workout-description" />
+              {form.formState.errors.description && <p className="text-destructive text-sm" data-testid="error-description">{form.formState.errors.description.message}</p>}
             </div>
           </div>
 
