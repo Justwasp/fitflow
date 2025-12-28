@@ -1,0 +1,268 @@
+import { useState } from "react";
+import { Layout } from "@/components/Layout";
+import { useExercises } from "@/hooks/use-exercises";
+import { useCreateWorkout } from "@/hooks/use-workouts";
+import { useLocation } from "wouter";
+import { useForm, useFieldArray, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { createWorkoutInput } from "@shared/routes";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Plus, Trash2, GripVertical, Save, ArrowLeft } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { motion, AnimatePresence } from "framer-motion";
+import type { z } from "zod";
+
+type WorkoutFormValues = z.infer<typeof createWorkoutInput>;
+
+export default function WorkoutBuilder() {
+  const [, setLocation] = useLocation();
+  const { data: exercises } = useExercises();
+  const createWorkout = useCreateWorkout();
+  const { toast } = useToast();
+
+  const form = useForm<WorkoutFormValues>({
+    resolver: zodResolver(createWorkoutInput),
+    defaultValues: {
+      name: "",
+      description: "",
+      isPublic: false,
+      sets: [
+        {
+          rounds: 1,
+          order: 1,
+          exercises: []
+        }
+      ]
+    }
+  });
+
+  const { fields: setFields, append: appendSet, remove: removeSet } = useFieldArray({
+    control: form.control,
+    name: "sets"
+  });
+
+  const onSubmit = (data: WorkoutFormValues) => {
+    createWorkout.mutate(data, {
+      onSuccess: () => {
+        toast({ title: "Workout saved!", description: "Your new routine is ready." });
+        setLocation("/");
+      },
+      onError: (err) => {
+        toast({ title: "Error", description: err.message, variant: "destructive" });
+      }
+    });
+  };
+
+  // Helper to add exercise to a specific set
+  const addExerciseToSet = (setIndex: number) => {
+    const currentSets = form.getValues("sets");
+    const newExercise = {
+      exerciseId: exercises?.[0]?.id || 0, // Default to first available
+      order: currentSets[setIndex].exercises.length + 1,
+      type: "reps" as const,
+      value: 10,
+      restSeconds: 30
+    };
+    
+    // We need to manually update this nested array since useFieldArray is only for top level sets here
+    // In a production app, we might make a recursive component, but this is fine for now
+    const updatedSets = [...currentSets];
+    updatedSets[setIndex].exercises.push(newExercise);
+    form.setValue("sets", updatedSets);
+  };
+
+  const removeExerciseFromSet = (setIndex: number, exerciseIndex: number) => {
+    const currentSets = form.getValues("sets");
+    const updatedSets = [...currentSets];
+    updatedSets[setIndex].exercises.splice(exerciseIndex, 1);
+    form.setValue("sets", updatedSets);
+  };
+
+  return (
+    <Layout>
+      <div className="space-y-6 pb-20">
+        <div className="flex items-center gap-4">
+          <Button variant="ghost" size="icon" onClick={() => setLocation("/")} className="rounded-full">
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
+          <h1 className="text-3xl font-display font-bold">New Workout</h1>
+        </div>
+
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Workout Name</Label>
+              <Input {...form.register("name")} placeholder="e.g. Full Body Blast" className="text-lg font-medium bg-card border-white/5 h-12" />
+              {form.formState.errors.name && <p className="text-destructive text-sm">{form.formState.errors.name.message}</p>}
+            </div>
+            
+            <div className="space-y-2">
+              <Label>Description</Label>
+              <Input {...form.register("description")} placeholder="Goal of this workout..." className="bg-card border-white/5" />
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold">Workout Structure</h2>
+              <Button type="button" variant="secondary" size="sm" onClick={() => appendSet({ rounds: 1, order: setFields.length + 1, exercises: [] })}>
+                <Plus className="w-4 h-4 mr-1" /> Add Set
+              </Button>
+            </div>
+
+            <AnimatePresence>
+              {setFields.map((field, setIndex) => (
+                <motion.div
+                  key={field.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="bg-card rounded-2xl border border-white/5 p-4 shadow-sm"
+                >
+                  <div className="flex items-center justify-between mb-4 pb-4 border-b border-white/5">
+                    <div className="flex items-center gap-3">
+                      <div className="bg-primary/20 text-primary w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm">
+                        {setIndex + 1}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Label className="whitespace-nowrap">Rounds:</Label>
+                        <Input 
+                          type="number" 
+                          className="w-16 h-8 bg-background border-white/10"
+                          {...form.register(`sets.${setIndex}.rounds`, { valueAsNumber: true, min: 1 })}
+                        />
+                      </div>
+                    </div>
+                    <Button type="button" variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10" onClick={() => removeSet(setIndex)}>
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+
+                  {/* Exercises in this Set */}
+                  <div className="space-y-3 pl-4 border-l-2 border-white/5">
+                    <Controller
+                      control={form.control}
+                      name={`sets.${setIndex}.exercises`}
+                      render={({ field: { value } }) => (
+                        <>
+                          {value.map((ex, exIndex) => (
+                            <div key={exIndex} className="grid grid-cols-12 gap-2 items-end bg-background/50 p-3 rounded-xl border border-white/5">
+                              <div className="col-span-12 mb-2">
+                                <Label className="text-xs text-muted-foreground">Exercise</Label>
+                                <Select 
+                                  value={ex.exerciseId.toString()} 
+                                  onValueChange={(val) => {
+                                    const newSets = [...form.getValues("sets")];
+                                    newSets[setIndex].exercises[exIndex].exerciseId = parseInt(val);
+                                    form.setValue("sets", newSets);
+                                  }}
+                                >
+                                  <SelectTrigger className="bg-background h-9 border-white/10">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {exercises?.map(e => (
+                                      <SelectItem key={e.id} value={e.id.toString()}>{e.name}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+
+                              <div className="col-span-4">
+                                <Label className="text-xs text-muted-foreground">Type</Label>
+                                <Select 
+                                  value={ex.type} 
+                                  onValueChange={(val: "reps" | "time") => {
+                                    const newSets = [...form.getValues("sets")];
+                                    newSets[setIndex].exercises[exIndex].type = val;
+                                    form.setValue("sets", newSets);
+                                  }}
+                                >
+                                  <SelectTrigger className="bg-background h-8 text-xs border-white/10">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="reps">Reps</SelectItem>
+                                    <SelectItem value="time">Time (s)</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+
+                              <div className="col-span-3">
+                                <Label className="text-xs text-muted-foreground">Val</Label>
+                                <Input 
+                                  type="number" 
+                                  className="h-8 text-xs bg-background border-white/10"
+                                  value={ex.value}
+                                  onChange={(e) => {
+                                    const newSets = [...form.getValues("sets")];
+                                    newSets[setIndex].exercises[exIndex].value = parseInt(e.target.value);
+                                    form.setValue("sets", newSets);
+                                  }}
+                                />
+                              </div>
+
+                              <div className="col-span-3">
+                                <Label className="text-xs text-muted-foreground">Rest</Label>
+                                <Input 
+                                  type="number" 
+                                  className="h-8 text-xs bg-background border-white/10"
+                                  value={ex.restSeconds}
+                                  onChange={(e) => {
+                                    const newSets = [...form.getValues("sets")];
+                                    newSets[setIndex].exercises[exIndex].restSeconds = parseInt(e.target.value);
+                                    form.setValue("sets", newSets);
+                                  }}
+                                />
+                              </div>
+
+                              <div className="col-span-2 flex justify-end">
+                                <Button 
+                                  type="button" 
+                                  variant="ghost" 
+                                  size="icon" 
+                                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                  onClick={() => removeExerciseFromSet(setIndex, exIndex)}
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </>
+                      )}
+                    />
+
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      size="sm" 
+                      className="w-full border-dashed border-white/20 text-muted-foreground hover:text-primary hover:border-primary/50"
+                      onClick={() => addExerciseToSet(setIndex)}
+                    >
+                      <Plus className="w-3 h-3 mr-1" /> Add Exercise
+                    </Button>
+                  </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
+
+          <div className="fixed bottom-0 left-0 right-0 p-4 bg-background/80 backdrop-blur-lg border-t border-white/10 z-40">
+            <Button type="submit" size="lg" className="w-full max-w-4xl mx-auto rounded-xl shadow-lg shadow-primary/25 font-bold" disabled={createWorkout.isPending}>
+              {createWorkout.isPending ? "Saving..." : (
+                <>
+                  <Save className="w-4 h-4 mr-2" /> Save Workout
+                </>
+              )}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </Layout>
+  );
+}
