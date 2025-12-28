@@ -16,6 +16,7 @@ export interface IStorage {
 
   // Workouts
   getWorkouts(): Promise<Workout[]>;
+  getWorkoutsByUser(userId: string): Promise<Workout[]>;
   getWorkout(id: number): Promise<WorkoutWithDetails | undefined>;
   createWorkout(workout: InsertWorkout, sets: {
     rounds: number;
@@ -42,6 +43,12 @@ export class DatabaseStorage implements IStorage {
 
   async getWorkouts(): Promise<Workout[]> {
     return await db.select().from(workouts).orderBy(desc(workouts.createdAt));
+  }
+
+  async getWorkoutsByUser(userId: string): Promise<Workout[]> {
+    return await db.select().from(workouts)
+      .where(eq(workouts.userId, userId))
+      .orderBy(desc(workouts.createdAt));
   }
 
   async getWorkout(id: number): Promise<WorkoutWithDetails | undefined> {

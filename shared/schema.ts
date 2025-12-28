@@ -1,17 +1,12 @@
-import { pgTable, text, serial, integer, boolean, timestamp, varchar, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// === TABLE DEFINITIONS ===
+// Import and re-export Replit Auth tables
+export * from "./models/auth";
 
-export const users = pgTable("users", {
-  id: serial("id").primaryKey(),
-  username: text("username").notNull().unique(),
-  // Replit Auth doesn't strictly require password column if using external providers,
-  // but the template often includes it. We'll keep it simple.
-  createdAt: timestamp("created_at").defaultNow(),
-});
+// === TABLE DEFINITIONS ===
 
 export const exercises = pgTable("exercises", {
   id: serial("id").primaryKey(),
@@ -20,14 +15,14 @@ export const exercises = pgTable("exercises", {
   videoUrl: text("video_url"),
   category: text("category").notNull(), // kettlebell, dumbbell, calisthenic, yoga, tai_chi
   isCustom: boolean("is_custom").default(false),
-  userId: integer("user_id").references(() => users.id), // Null for system exercises
+  userId: text("user_id"), // References Replit Auth user ID (string UUID)
 });
 
 export const workouts = pgTable("workouts", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   description: text("description"),
-  userId: integer("user_id").references(() => users.id).notNull(),
+  userId: text("user_id").notNull(), // References Replit Auth user ID
   isPublic: boolean("is_public").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -51,23 +46,11 @@ export const setExercises = pgTable("set_exercises", {
 
 // === RELATIONS ===
 
-export const usersRelations = relations(users, ({ many }) => ({
-  workouts: many(workouts),
-  customExercises: many(exercises),
-}));
-
 export const exercisesRelations = relations(exercises, ({ one }) => ({
-  author: one(users, {
-    fields: [exercises.userId],
-    references: [users.id],
-  }),
+  // Relations to user can be added if needed
 }));
 
 export const workoutsRelations = relations(workouts, ({ one, many }) => ({
-  author: one(users, {
-    fields: [workouts.userId],
-    references: [users.id],
-  }),
   sets: many(workoutSets),
 }));
 
@@ -92,16 +75,12 @@ export const setExercisesRelations = relations(setExercises, ({ one }) => ({
 
 // === SCHEMAS ===
 
-export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertExerciseSchema = createInsertSchema(exercises).omit({ id: true });
 export const insertWorkoutSchema = createInsertSchema(workouts).omit({ id: true, createdAt: true });
 export const insertWorkoutSetSchema = createInsertSchema(workoutSets).omit({ id: true });
 export const insertSetExerciseSchema = createInsertSchema(setExercises).omit({ id: true });
 
 // === EXPLICIT TYPES ===
-
-export type User = typeof users.$inferSelect;
-export type InsertUser = z.infer<typeof insertUserSchema>;
 
 export type Exercise = typeof exercises.$inferSelect;
 export type InsertExercise = z.infer<typeof insertExerciseSchema>;
