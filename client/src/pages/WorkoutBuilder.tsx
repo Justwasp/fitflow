@@ -252,8 +252,8 @@ export default function WorkoutBuilder() {
             </AnimatePresence>
           </div>
 
-          <div className="fixed bottom-0 left-0 right-0 p-4 bg-background/80 backdrop-blur-lg border-t border-white/10 z-40">
-            <Button type="submit" size="lg" className="w-full max-w-4xl mx-auto rounded-xl shadow-lg shadow-primary/25 font-bold" disabled={createWorkout.isPending}>
+          <div className="fixed bottom-20 left-0 right-0 p-4 bg-background/80 backdrop-blur-lg border-t border-white/10 z-40">
+            <Button type="submit" size="lg" className="w-full max-w-4xl mx-auto rounded-xl shadow-lg shadow-primary/25 font-bold" disabled={createWorkout.isPending} data-testid="button-save-workout">
               {createWorkout.isPending ? "Saving..." : (
                 <>
                   <Save className="w-4 h-4 mr-2" /> Save Workout
