@@ -56,12 +56,14 @@ export async function registerRoutes(
       const input = api.workouts.create.input.parse(req.body);
       const { sets, ...workoutData } = input;
       const userId = (req.user as any).claims.sub;
+      console.log("Creating workout for userId:", userId);
       const workout = await storage.createWorkout(
         { ...workoutData, userId },
         sets
       );
       res.status(201).json(workout);
     } catch (err) {
+      console.error("Error creating workout:", err);
       if (err instanceof z.ZodError) {
         res.status(400).json({
           message: err.errors[0].message,

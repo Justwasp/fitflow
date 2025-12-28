@@ -21,8 +21,15 @@ export const errorSchemas = {
   }),
 };
 
+// Client-side schema for creating workouts (userId will be added by backend)
+export const clientWorkoutCreateSchema = z.object({
+  name: z.string().min(1, "Workout name is required"),
+  description: z.string().optional().default(""),
+  isPublic: z.boolean().default(false),
+});
+
 // Input schema for creating a full workout with sets and exercises
-export const createWorkoutInput = insertWorkoutSchema.extend({
+export const createWorkoutInput = clientWorkoutCreateSchema.extend({
   sets: z.array(z.object({
     rounds: z.number().min(1),
     order: z.number(),
