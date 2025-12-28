@@ -46,3 +46,24 @@ export function useCreateWorkout() {
     },
   });
 }
+
+export function useUpdateWorkout(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: CreateWorkoutInput) => {
+      const url = buildUrl(api.workouts.update.path, { id });
+      const res = await fetch(url, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to update workout");
+      return api.workouts.update.responses[200].parse(await res.json());
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.workouts.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.workouts.get.path, id] });
+    },
+  });
+}

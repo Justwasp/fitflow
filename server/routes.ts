@@ -75,6 +75,33 @@ export async function registerRoutes(
     }
   });
 
+  app.patch(api.workouts.update.path, isAuthenticated, async (req, res) => {
+    try {
+      const workoutId = Number(req.params.id);
+      const input = api.workouts.update.input.parse(req.body);
+      const { sets, ...workoutData } = input;
+      const userId = (req.user as any).claims.sub;
+      
+      const existingWorkout = await storage.getWorkout(workoutId);
+      if (!existingWorkout || existingWorkout.userId !== userId) {
+        return res.status(404).json({ message: "Workout not found" });
+      }
+
+      const workout = await storage.updateWorkout(workoutId, workoutData, sets);
+      res.status(200).json(workout);
+    } catch (err) {
+      console.error("Error updating workout:", err);
+      if (err instanceof z.ZodError) {
+        res.status(400).json({
+          message: err.errors[0].message,
+          field: err.errors[0].path.join('.'),
+        });
+        return;
+      }
+      throw err;
+    }
+  });
+
   // Seed default exercises if none exist
   const existingExercises = await storage.getExercises();
   if (existingExercises.length === 0) {

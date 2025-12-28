@@ -41,6 +41,9 @@ function Router() {
       <Route path="/create">
         {() => <ProtectedRoute component={WorkoutBuilder} />}
       </Route>
+      <Route path="/edit/:id">
+        {() => <ProtectedRoute component={WorkoutBuilder} />}
+      </Route>
       <Route path="/workout/:id">
         {() => <ProtectedRoute component={WorkoutPlayer} />}
       </Route>

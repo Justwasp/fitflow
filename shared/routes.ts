@@ -87,6 +87,16 @@ export const api = {
         400: errorSchemas.validation,
       },
     },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/workouts/:id',
+      input: createWorkoutInput,
+      responses: {
+        200: z.custom<typeof workouts.$inferSelect>(),
+        404: errorSchemas.notFound,
+        400: errorSchemas.validation,
+      },
+    },
   },
 };
 

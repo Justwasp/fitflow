@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Layout } from "@/components/Layout";
 import { useExercises } from "@/hooks/use-exercises";
-import { useCreateWorkout } from "@/hooks/use-workouts";
-import { useLocation } from "wouter";
+import { useCreateWorkout, useWorkout, useUpdateWorkout } from "@/hooks/use-workouts";
+import { useLocation, useParams } from "wouter";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createWorkoutInput } from "@shared/routes";
@@ -20,9 +20,14 @@ type WorkoutFormValues = z.infer<typeof createWorkoutInput>;
 
 export default function WorkoutBuilder() {
   const [, setLocation] = useLocation();
+  const params = useParams();
+  const workoutId = params?.id ? Number(params.id) : null;
   const { data: exercises } = useExercises();
+  const { data: existingWorkout, isLoading: isLoadingWorkout } = useWorkout(workoutId || 0);
   const createWorkout = useCreateWorkout();
+  const updateWorkout = useUpdateWorkout(workoutId || 0);
   const { toast } = useToast();
+  const [isEditing] = useState(!!workoutId);
 
   const form = useForm<WorkoutFormValues>({
     resolver: zodResolver(createWorkoutInput),
@@ -40,6 +45,27 @@ export default function WorkoutBuilder() {
     }
   });
 
+  useEffect(() => {
+    if (existingWorkout && workoutId) {
+      form.reset({
+        name: existingWorkout.name,
+        description: existingWorkout.description || "",
+        isPublic: existingWorkout.isPublic,
+        sets: existingWorkout.sets?.map((set) => ({
+          rounds: set.rounds,
+          order: set.order,
+          exercises: set.exercises?.map((ex) => ({
+            exerciseId: ex.exerciseId,
+            order: ex.order,
+            type: ex.type as "reps" | "time",
+            value: ex.value,
+            restSeconds: ex.restSeconds
+          })) || []
+        })) || [{ rounds: 1, order: 1, exercises: [] }]
+      });
+    }
+  }, [existingWorkout, workoutId, form]);
+
   const { fields: setFields, append: appendSet, remove: removeSet } = useFieldArray({
     control: form.control,
     name: "sets"
@@ -47,29 +73,56 @@ export default function WorkoutBuilder() {
 
   const onSubmit = (data: WorkoutFormValues) => {
     console.log("Form submitted with data:", data);
-    createWorkout.mutate(data, {
-      onSuccess: () => {
-        console.log("Workout saved successfully");
-        toast({ 
-          title: "Success!", 
-          description: "Your workout has been saved. Redirecting...",
-          duration: 2000
-        });
-        setTimeout(() => {
-          setLocation("/");
-        }, 500);
-      },
-      onError: (err: any) => {
-        console.error("Error saving workout:", err);
-        const errorMessage = err?.message || "Failed to save workout";
-        toast({ 
-          title: "Error", 
-          description: errorMessage, 
-          variant: "destructive",
-          duration: 3000
-        });
-      }
-    });
+    
+    if (isEditing && workoutId) {
+      updateWorkout.mutate(data, {
+        onSuccess: () => {
+          console.log("Workout updated successfully");
+          toast({ 
+            title: "Success!", 
+            description: "Your workout has been updated. Redirecting...",
+            duration: 2000
+          });
+          setTimeout(() => {
+            setLocation("/");
+          }, 500);
+        },
+        onError: (err: any) => {
+          console.error("Error updating workout:", err);
+          const errorMessage = err?.message || "Failed to update workout";
+          toast({ 
+            title: "Error", 
+            description: errorMessage, 
+            variant: "destructive",
+            duration: 3000
+          });
+        }
+      });
+    } else {
+      createWorkout.mutate(data, {
+        onSuccess: () => {
+          console.log("Workout created successfully");
+          toast({ 
+            title: "Success!", 
+            description: "Your workout has been saved. Redirecting...",
+            duration: 2000
+          });
+          setTimeout(() => {
+            setLocation("/");
+          }, 500);
+        },
+        onError: (err: any) => {
+          console.error("Error saving workout:", err);
+          const errorMessage = err?.message || "Failed to save workout";
+          toast({ 
+            title: "Error", 
+            description: errorMessage, 
+            variant: "destructive",
+            duration: 3000
+          });
+        }
+      });
+    }
   };
 
   // Helper to add exercise to a specific set
@@ -97,6 +150,16 @@ export default function WorkoutBuilder() {
     form.setValue("sets", updatedSets);
   };
 
+  if (isEditing && isLoadingWorkout) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        </div>
+      </Layout>
+    );
+  }
+
   return (
     <Layout>
       <div className="space-y-6 pb-20">
@@ -104,7 +167,7 @@ export default function WorkoutBuilder() {
           <Button variant="ghost" size="icon" onClick={() => setLocation("/")} className="rounded-full">
             <ArrowLeft className="w-5 h-5" />
           </Button>
-          <h1 className="text-3xl font-display font-bold">New Workout</h1>
+          <h1 className="text-3xl font-display font-bold">{isEditing ? "Edit Workout" : "New Workout"}</h1>
         </div>
 
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
@@ -270,15 +333,21 @@ export default function WorkoutBuilder() {
 
           <div className="fixed bottom-20 left-0 right-0 p-4 bg-background/80 backdrop-blur-lg border-t border-white/10 z-40">
             <div className="w-full max-w-4xl mx-auto space-y-2">
-              <Button type="submit" size="lg" className="w-full rounded-xl shadow-lg shadow-primary/25 font-bold" disabled={createWorkout.isPending} data-testid="button-save-workout">
-                {createWorkout.isPending ? "Saving..." : (
+              <Button 
+                type="submit" 
+                size="lg" 
+                className="w-full rounded-xl shadow-lg shadow-primary/25 font-bold" 
+                disabled={isEditing ? updateWorkout.isPending : createWorkout.isPending} 
+                data-testid="button-save-workout"
+              >
+                {(isEditing ? updateWorkout.isPending : createWorkout.isPending) ? "Saving..." : (
                   <>
-                    <Save className="w-4 h-4 mr-2" /> Save Workout
+                    <Save className="w-4 h-4 mr-2" /> {isEditing ? "Update Workout" : "Save Workout"}
                   </>
                 )}
               </Button>
-              {createWorkout.isPending && (
-                <p className="text-xs text-center text-muted-foreground">Creating your workout...</p>
+              {(isEditing ? updateWorkout.isPending : createWorkout.isPending) && (
+                <p className="text-xs text-center text-muted-foreground">{isEditing ? "Updating" : "Creating"} your workout...</p>
               )}
             </div>
           </div>

@@ -1,7 +1,7 @@
 import { useWorkouts } from "@/hooks/use-workouts";
 import { useAuth } from "@/hooks/use-auth";
 import { Layout } from "@/components/Layout";
-import { Plus, Play, Calendar, ChevronRight } from "lucide-react";
+import { Plus, Play, Calendar, ChevronRight, Edit } from "lucide-react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 
@@ -79,11 +79,18 @@ export default function Dashboard() {
                         {workout.description || "No description"}
                       </p>
                     </div>
-                    <Link href={`/workout/${workout.id}`}>
-                      <button className="p-2 rounded-full bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground transition-all duration-300">
-                        <Play className="w-4 h-4 ml-0.5" />
-                      </button>
-                    </Link>
+                    <div className="flex gap-2">
+                      <Link href={`/edit/${workout.id}`}>
+                        <button className="p-2 rounded-full bg-blue-500/10 text-blue-500 hover:bg-blue-500 hover:text-white transition-all duration-300" data-testid={`button-edit-workout-${workout.id}`}>
+                          <Edit className="w-4 h-4" />
+                        </button>
+                      </Link>
+                      <Link href={`/workout/${workout.id}`}>
+                        <button className="p-2 rounded-full bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground transition-all duration-300" data-testid={`button-play-workout-${workout.id}`}>
+                          <Play className="w-4 h-4 ml-0.5" />
+                        </button>
+                      </Link>
+                    </div>
                   </div>
                   
                   <div className="flex items-center justify-between text-xs text-muted-foreground pt-4 border-t border-white/5">

@@ -29,6 +29,17 @@ export interface IStorage {
       restSeconds: number;
     }[];
   }[]): Promise<Workout>;
+  updateWorkout(id: number, workout: Partial<InsertWorkout>, sets?: {
+    rounds: number;
+    order: number;
+    exercises: {
+      exerciseId: number;
+      order: number;
+      type: "reps" | "time";
+      value: number;
+      restSeconds: number;
+    }[];
+  }[]): Promise<Workout>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -113,6 +124,54 @@ export class DatabaseStorage implements IStorage {
       }
 
       return newWorkout;
+    });
+  }
+
+  async updateWorkout(
+    id: number, 
+    workout: Partial<InsertWorkout>,
+    setsData?: {
+      rounds: number;
+      order: number;
+      exercises: {
+        exerciseId: number;
+        order: number;
+        type: "reps" | "time";
+        value: number;
+        restSeconds: number;
+      }[];
+    }[]
+  ): Promise<Workout> {
+    return await db.transaction(async (tx) => {
+      const [updatedWorkout] = await tx.update(workouts)
+        .set(workout)
+        .where(eq(workouts.id, id))
+        .returning();
+
+      if (setsData) {
+        await tx.delete(workoutSets).where(eq(workoutSets.workoutId, id));
+
+        for (const set of setsData) {
+          const [newSet] = await tx.insert(workoutSets).values({
+            workoutId: id,
+            rounds: set.rounds,
+            order: set.order
+          }).returning();
+
+          for (const ex of set.exercises) {
+            await tx.insert(setExercises).values({
+              workoutSetId: newSet.id,
+              exerciseId: ex.exerciseId,
+              order: ex.order,
+              type: ex.type,
+              value: ex.value,
+              restSeconds: ex.restSeconds
+            });
+          }
+        }
+      }
+
+      return updatedWorkout;
     });
   }
 }
