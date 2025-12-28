@@ -49,12 +49,25 @@ export default function WorkoutBuilder() {
     console.log("Form submitted with data:", data);
     createWorkout.mutate(data, {
       onSuccess: () => {
-        toast({ title: "Workout saved!", description: "Your new routine is ready." });
-        setLocation("/");
+        console.log("Workout saved successfully");
+        toast({ 
+          title: "Success!", 
+          description: "Your workout has been saved. Redirecting...",
+          duration: 2000
+        });
+        setTimeout(() => {
+          setLocation("/");
+        }, 500);
       },
       onError: (err: any) => {
         console.error("Error saving workout:", err);
-        toast({ title: "Error", description: err.message || "Failed to save workout", variant: "destructive" });
+        const errorMessage = err?.message || "Failed to save workout";
+        toast({ 
+          title: "Error", 
+          description: errorMessage, 
+          variant: "destructive",
+          duration: 3000
+        });
       }
     });
   };
@@ -200,10 +213,10 @@ export default function WorkoutBuilder() {
                                 <Input 
                                   type="number" 
                                   className="h-8 text-xs bg-background border-white/10"
-                                  value={ex.value}
+                                  value={ex.value || ""}
                                   onChange={(e) => {
                                     const newSets = [...form.getValues("sets")];
-                                    newSets[setIndex].exercises[exIndex].value = parseInt(e.target.value);
+                                    newSets[setIndex].exercises[exIndex].value = e.target.value ? parseInt(e.target.value) : 0;
                                     form.setValue("sets", newSets);
                                   }}
                                 />
@@ -214,10 +227,10 @@ export default function WorkoutBuilder() {
                                 <Input 
                                   type="number" 
                                   className="h-8 text-xs bg-background border-white/10"
-                                  value={ex.restSeconds}
+                                  value={ex.restSeconds || ""}
                                   onChange={(e) => {
                                     const newSets = [...form.getValues("sets")];
-                                    newSets[setIndex].exercises[exIndex].restSeconds = parseInt(e.target.value);
+                                    newSets[setIndex].exercises[exIndex].restSeconds = e.target.value ? parseInt(e.target.value) : 0;
                                     form.setValue("sets", newSets);
                                   }}
                                 />
@@ -256,13 +269,18 @@ export default function WorkoutBuilder() {
           </div>
 
           <div className="fixed bottom-20 left-0 right-0 p-4 bg-background/80 backdrop-blur-lg border-t border-white/10 z-40">
-            <Button type="submit" size="lg" className="w-full max-w-4xl mx-auto rounded-xl shadow-lg shadow-primary/25 font-bold" disabled={createWorkout.isPending} data-testid="button-save-workout">
-              {createWorkout.isPending ? "Saving..." : (
-                <>
-                  <Save className="w-4 h-4 mr-2" /> Save Workout
-                </>
+            <div className="w-full max-w-4xl mx-auto space-y-2">
+              <Button type="submit" size="lg" className="w-full rounded-xl shadow-lg shadow-primary/25 font-bold" disabled={createWorkout.isPending} data-testid="button-save-workout">
+                {createWorkout.isPending ? "Saving..." : (
+                  <>
+                    <Save className="w-4 h-4 mr-2" /> Save Workout
+                  </>
+                )}
+              </Button>
+              {createWorkout.isPending && (
+                <p className="text-xs text-center text-muted-foreground">Creating your workout...</p>
               )}
-            </Button>
+            </div>
           </div>
         </form>
       </div>
